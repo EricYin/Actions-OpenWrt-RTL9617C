@@ -447,8 +447,8 @@ jobs:
     #
     # 为什么不在 workflow 里硬编码：本文件三分支共用，但插件组合不同
     #   main          → 只有 luci-app-airoha-npu
-    #   for-zhangbin  → frpc / zerotier / homeproxy / gecoosac
-    #   for-maym      → homeproxy / tailscale(whzhni1) / curl
+    #   for-zhangbin  → frpc / zerotier
+    #   for-maym      → tailscale(whzhni1) / curl
     # 硬编码只能对某一个分支成立。2026-11-09 的 run 42582299806 就是惨案：
     # for-zhangbin 被要求提供它根本没有的 luci-app-tailscale / curl / libcurl，
     # 6 分钟就死在 defconfig 之后。

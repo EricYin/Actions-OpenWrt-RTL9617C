@@ -9,8 +9,6 @@
 #     - RTL9617C 全套原生 PON / PE / QoS-v2 / FXS / WFO（来自 feeds/rtl9617c）
 #     - luci-app-frpc + frpc（官方 luci / packages feed）
 #     - luci-app-zerotier（官方 OpenWrt luci 缺此包，从 immortalwrt/luci 稀疏拉取）+ zerotier（官方 packages feed）
-#     - luci-app-homeproxy（官方 OpenWrt luci 缺此包，从 immortalwrt/homeproxy 拉取）+ sing-box（官方 packages feed）
-#     - gecoosac + luci-app-gecoosac（laipeng668/luci-app-gecoosac）
 #
 
 set -o pipefail
@@ -250,21 +248,8 @@ else
 fi
 
 # ---------------------------------------------------------
-# IPK/APK 安装器 feed（dhxdltx/IPK-installer）
-# 顶层就是标准 OpenWrt 包目录，直接 src-git 接入即可；feed 名只能用 \w，
-# 用下划线不用连字符，否则 scripts/feeds 解析 feeds.conf.default 会报语法错。
-# 三个包：luci-app-pkg-installer -> pkg-installer -> pkg-installer-apk。
-# ---------------------------------------------------------
-if ! grep -q 'src-git ipk_installer ' feeds.conf.default; then
-  echo "src-git ipk_installer https://github.com/dhxdltx/IPK-installer.git" >> feeds.conf.default
-  echo "✅ 已追加 IPK 安装器 feed: ipk_installer"
-fi
-
-# ---------------------------------------------------------
 # 插件开关
 # ---------------------------------------------------------
-ADD_GECOOSAC=true       # gecoosac + luci-app-gecoosac：集客 AC 控制器（JS 增强版）
-ADD_HOMEPROXY=true      # luci-app-homeproxy（若上游 feeds 已用 immortalwrt/luci 则自动跳过防撞车）
 ADD_ZEROTIER_LUCI=true  # luci-app-zerotier（若上游 feeds 已用 immortalwrt/luci 则自动跳过防撞车）
 
 ADD_PASSWALL2=false     # luci-app-passwall2
@@ -275,28 +260,7 @@ ADD_LUCKY=false         # luci-app-lucky（DDNS + socat）
 USES_IMMORTAL_LUCI=false
 if [ -f feeds.conf.default ] && grep -qi 'immortalwrt/luci' feeds.conf.default; then
   USES_IMMORTAL_LUCI=true
-  echo "ℹ️ 检测到上游 feeds 使用 immortalwrt/luci（自带 homeproxy / zerotier LuCI）"
-fi
-
-# ---------------------------------------------------------
-# homeproxy（immortalwrt/homeproxy：UI + 守护进程，依赖 +sing-box）
-# Makefile 原生使用 include $(TOPDIR)/feeds/luci/luci.mk，可直接放 package/custom
-# ---------------------------------------------------------
-if [ "$ADD_HOMEPROXY" = "true" ]; then
-  if [ "$USES_IMMORTAL_LUCI" = "true" ]; then
-    echo "⏭️ 跳过 clone homeproxy（immortalwrt/luci feed 已自带，避免重名包冲突）"
-  else
-    if ! clone https://github.com/immortalwrt/homeproxy "$PKG_DIR/luci-app-homeproxy" master; then
-      echo "::error::luci-app-homeproxy 拉取失败，后续 defconfig 会静默剔除该包"
-      exit 1
-    fi
-    if [ ! -f "$PKG_DIR/luci-app-homeproxy/Makefile" ]; then
-      echo "::error::$PKG_DIR/luci-app-homeproxy/Makefile 不存在，包无法被索引"
-      exit 1
-    fi
-    rm -rf "$PKG_DIR/luci-app-homeproxy/.git"
-    echo "✅ 已就绪: luci-app-homeproxy"
-  fi
+  echo "ℹ️ 检测到上游 feeds 使用 immortalwrt/luci（自带 luci-app-zerotier）"
 fi
 
 # ---------------------------------------------------------
@@ -373,50 +337,9 @@ if [ "$ADD_LUCKY" = "true" ]; then
 fi
 
 # ---------------------------------------------------------
-# gecoosac（集客 AC 控制器，laipeng668 的 JS 增强版）
-# ---------------------------------------------------------
-if [ "$ADD_GECOOSAC" = "true" ]; then
-  GECO_TMP="$(mktemp -d)/gecoosac"
-  if clone https://github.com/laipeng668/luci-app-gecoosac "$GECO_TMP" main \
-     && [ -f "$GECO_TMP/gecoosac/Makefile" ] \
-     && [ -f "$GECO_TMP/luci-app-gecoosac/Makefile" ] \
-     && [ -f "$GECO_TMP/LICENSE" ]; then
-    rm -rf "$PKG_DIR/gecoosac" "$PKG_DIR/luci-app-gecoosac"
-    cp -r "$GECO_TMP/gecoosac" "$PKG_DIR/"
-    cp -r "$GECO_TMP/luci-app-gecoosac" "$PKG_DIR/"
-
-    cp -f "$GECO_TMP/LICENSE" "$PKG_DIR/gecoosac/LICENSE"
-    sed -i 's|\.\./LICENSE|$(CURDIR)/LICENSE|' "$PKG_DIR/gecoosac/Makefile"
-    if grep -q '\.\./LICENSE' "$PKG_DIR/gecoosac/Makefile"; then
-      echo "::error::gecoosac Makefile 里的 ../LICENSE 没替换成功，上游结构可能变了"
-      exit 1
-    fi
-
-    echo "   gecoosac 版本: $(grep -m1 '^PKG_VERSION' "$PKG_DIR/gecoosac/Makefile" 2>/dev/null)"
-  else
-    echo "::error::gecoosac 拉取失败或仓库结构变化（需要 gecoosac/ 与 luci-app-gecoosac/ 两个子目录）"
-    exit 1
-  fi
-  rm -rf "$GECO_TMP"
-fi
-
-# ---------------------------------------------------------
 # 校验：默认开启的插件必须拉到，否则 defconfig 会静默剔除
 # ---------------------------------------------------------
-if [ "$ADD_GECOOSAC" = "true" ]; then
-  for d in gecoosac luci-app-gecoosac; do
-    if [ ! -f "$PKG_DIR/$d/Makefile" ]; then
-      echo "::error::$d 未拉到，config 里的 =y 会被 defconfig 剔除"
-      exit 1
-    fi
-  done
-fi
-
 if [ "$USES_IMMORTAL_LUCI" != "true" ]; then
-  if [ "$ADD_HOMEPROXY" = "true" ] && [ ! -f "$PKG_DIR/luci-app-homeproxy/Makefile" ]; then
-    echo "::error::luci-app-homeproxy 未拉到"
-    exit 1
-  fi
   if [ "$ADD_ZEROTIER_LUCI" = "true" ] && [ ! -f "$PKG_DIR/luci-app-zerotier/Makefile" ]; then
     echo "::error::luci-app-zerotier 未拉到"
     exit 1

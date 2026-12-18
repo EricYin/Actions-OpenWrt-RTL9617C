@@ -5,7 +5,7 @@
 #   !name               → 必须**不**启用（防撞车）
 #   # 开头 / 空行        → 忽略
 #
-# RTL9617C 全套原生 PON/PE/QoS-v2 + frpc + zerotier + homeproxy + gecoosac(集客AC)
+# RTL9617C 全套原生 PON/PE/QoS-v2 + frpc + zerotier
 
 # ---------------------------------------------------------------
 # RTL9617C 原生 PON / PE 协处理器 / QoS-v2 硬件流控与 DPI
@@ -24,15 +24,6 @@ luci-app-frpc
 frpc
 luci-app-zerotier
 zerotier
-luci-app-homeproxy
-sing-box-tiny
-
-# 集客 AC：两个目录必须同时在（luci 界面的 LUCI_DEPENDS 依赖 gecoosac
-# 及其 PROVIDES），漏一个依赖就解析失败 → 整包被静默剔除
-luci-app-gecoosac
-gecoosac
-openssl-util
-coreutils-timeout
 
 # 硬件转发 / 隧道 / BBR 基础链路
 kmod-nf-flow
@@ -41,10 +32,9 @@ kmod-nft-tproxy
 kmod-wireguard
 kmod-tcp-bbr
 
-# 防撞车：不启用 tailscale、完整版 sing-box、Airoha 平台包及与 qos-v2 互斥的 qos v1
+# 防撞车：不启用 tailscale、Airoha 平台包及与 qos-v2 互斥的 qos v1
 !tailscale
 !luci-app-tailscale-community
-!sing-box
 !luci-app-airoha-npu
 !luci-app-rtl9617c-qos
 
@@ -72,7 +62,6 @@ dnsmasq
 ip-full
 luci-i18n-frpc-zh-cn
 luci-i18n-zerotier-zh-cn
-luci-i18n-homeproxy-zh-cn
 luci-app-upnp
 luci-i18n-upnp-zh-cn
 kmod-nft-bridge
@@ -139,13 +128,6 @@ kmod-ovpn-backports
 # ---------------------------------------------------------------
 !tyfza1-fttr-olt
 !rtl9617c-fxs-v90d
-
-# ---------------------------------------------------------------
-# IPK/APK 安装器（dhxdltx/IPK-installer，src-git feed: ipk_installer）
-# ---------------------------------------------------------------
-pkg-installer-apk
-pkg-installer
-luci-app-pkg-installer
 
 # ---------------------------------------------------------------
 # IPTV v2 融合套件（rtl9617c feed: luci-app-rtl9617c-iptv-v2）
