@@ -28,6 +28,143 @@ if [ -f "$IMG_MK" ] && grep -qw 'conntrack-tools' "$IMG_MK"; then
   echo "✅ 已修正 $IMG_MK 中的 conntrack-tools -> conntrack"
 fi
 
+# ---------------------------------------------------------
+# 按机型硬件能力注入功能包（无 WiFi / 无电话 / 无 FTTR 的机型不带对应包）
+#
+# 上游 image/Makefile 已用 DEVICE_PACKAGES 把 WiFi 限定在带无线的机型；
+# 这里把同样按硬件裁剪的 FXS 扩展包和 FTTR 包补进对应机型的 DEVICE_PACKAGES：
+#   - FXS：仅带电话口的机型，补 kmod-sound-core / H.248 / LuCI / 中文
+#   - FTTR：仅天邑 TYFZA1 四款（2.5G/4GE × FPGA/ASIC），补 openwrt-fttr + LuCI + 驱动
+# 无 WiFi / 无电话 / 无 FTTR 的机型不会从全局配置继承这些包。
+# 旧 fork（如 jsntit）没有汇总变量时跳过并发出 warning。
+# ---------------------------------------------------------
+if [ -f "$IMG_MK" ]; then
+  PYTHONIOENCODING=utf-8 python3 - "$IMG_MK" <<'PY'
+import re
+import sys
+
+path = sys.argv[1]
+s = open(path, encoding="utf-8").read()
+
+if "RTL9617C_FXS_PACKAGES :=" not in s:
+    print("::warning::源码 image/Makefile 没有 RTL9617C_FXS_PACKAGES，跳过按机型功能包注入")
+    sys.exit(2)
+
+FTTR_VAR = "RTL9617C_TYFZA1_FTTR_PACKAGES"
+
+if FTTR_VAR not in s:
+    m = re.search(
+        r"(?m)^RTL9617C_FXS_PACKAGES[ \t]*:=[ \t]*\\\n"
+        r"[ \t]*audio-support kmod-rtl9617c-fxs rtl9617c-fxs-tools[ \t]*$",
+        s,
+    )
+    if not m:
+        print("::error::RTL9617C_FXS_PACKAGES 定义与预期不符，无法注入机型功能包")
+        sys.exit(1)
+    replacement = (
+        "RTL9617C_FXS_PACKAGES := \\\n"
+        "\taudio-support kmod-sound-core kmod-rtl9617c-fxs rtl9617c-fxs-tools \\\n"
+        "\trtl9617c-fxs-h248 luci-app-rtl9617c-fxs luci-i18n-rtl9617c-fxs-zh-cn\n"
+        "\n"
+        "RTL9617C_TYFZA1_FTTR_PACKAGES := \\\n"
+        "\topenwrt-fttr luci-app-fttr kmod-tyfza1-cane-fpga\n"
+    )
+    s = s[:m.start()] + replacement + s[m.end():]
+
+FTTR_DEVICES = [
+    "tianyi_tyfza1_2p5g",
+    "tianyi_tyfza1_4ge",
+    "tianyi_tyfza1_2p5g_asic",
+    "tianyi_tyfza1_4ge_asic",
+]
+
+for dev in FTTR_DEVICES:
+    start = s.find(f"define Device/{dev}\n")
+    if start < 0:
+        print(f"::error::image/Makefile 缺少 Device/{dev} 定义")
+        sys.exit(1)
+    end = s.find("\nendef", start)
+    if end < 0:
+        print(f"::error::image/Makefile Device/{dev} 缺少 endef")
+        sys.exit(1)
+    block = s[start:end]
+    if FTTR_VAR in block:
+        continue
+    m = re.search(r"(?m)^[ \t]*DEVICE_PACKAGES[ \t]*:=[^\n]*", block)
+    if not m:
+        print(f"::error::image/Makefile Device/{dev} 缺少 DEVICE_PACKAGES")
+        sys.exit(1)
+    line = m.group(0).rstrip()
+    if line.endswith("\\"):
+        line = line[:-1].rstrip() + f" $({FTTR_VAR}) \\"
+    else:
+        line += f" $({FTTR_VAR})"
+    block = block[:m.start()] + line + block[m.end():]
+    s = s[:start] + block + s[end:]
+
+# 自检：功能包分组与机型硬件能力必须一一对应，防止上游改动机型表后悄悄串台
+CAPS = {
+    "FXS": (
+        "RTL9617C_FXS_PACKAGES",
+        {
+            "youhua_pt1500_h10_2p5g",
+            "youhua_pt1570_h10_cu_2p5g",
+            "youhua_pt1570_h10_ct_2p5g",
+            "tianyi_tyfza1_2p5g",
+            "tianyi_tyfza1_4ge",
+            "tianyi_tyfza1_2p5g_asic",
+            "tianyi_tyfza1_4ge_asic",
+        },
+    ),
+    "WIFI": (
+        "RTL9617C_WIFI_PACKAGES",
+        {
+            "youhua_pt1570_h10_cu_2p5g",
+            "youhua_pt1570_h10_ct_2p5g",
+            "tianyi_tyfza1_2p5g",
+            "tianyi_tyfza1_4ge",
+            "tianyi_tyfza1_2p5g_asic",
+            "tianyi_tyfza1_4ge_asic",
+            "tianyi_tyfca1_2p5g",
+            "youhua_pt1570_r10_4ge",
+        },
+    ),
+    "FTTR": (
+        FTTR_VAR,
+        set(FTTR_DEVICES),
+    ),
+}
+
+blocks = {}
+for m in re.finditer(r"(?ms)^define Device/([A-Za-z0-9_]+)\n(.*?)^endef", s):
+    blocks[m.group(1)] = m.group(2)
+if not blocks:
+    print("::error::image/Makefile 中没有解析到任何 Device 定义")
+    sys.exit(1)
+
+for label, (var, expected) in CAPS.items():
+    actual = {dev for dev, blk in blocks.items() if var in blk}
+    missing = expected - actual
+    extra = actual - expected
+    if missing or extra:
+        print(f"::error::image/Makefile {label} 机型分组与预期不符")
+        if missing:
+            print("::error::  缺少:", " ".join(sorted(missing)))
+        if extra:
+            print("::error::  多出:", " ".join(sorted(extra)))
+        sys.exit(1)
+
+open(path, "w", encoding="utf-8", newline="\n").write(s)
+print("✅ 已按机型注入 FXS/FTTR 功能包，并完成 WiFi/FXS/FTTR 机型分组自检")
+PY
+  rc=$?
+  if [ "$rc" -eq 2 ]; then
+    echo "⚠️  跳过按机型功能包注入（源码结构不同）"
+  elif [ "$rc" -ne 0 ]; then
+    exit 1
+  fi
+fi
+
 PKG_DIR="package/custom"
 mkdir -p "$PKG_DIR"
 

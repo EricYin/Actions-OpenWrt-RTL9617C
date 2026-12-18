@@ -63,6 +63,8 @@
 
 > 注：2026-12 上游两边机型表已对齐，以上 9 款在 `lyq1996/rtl9617c-openwrt` 与 `crysister/rtl9617c-immortalwrt` 均有定义，不再区分源码限制。`fork` 源码不做机型限制，请自行确认设备表。
 
+> **功能包按机型裁剪**：WiFi（`wpad-mbedtls` + `kmod-rtw89-*` + `kmod-rtl9617c-wfo`）只进带无线的机型；FXS 电话（`kmod-sound-core` + FXS 驱动/工具 + H.248 + LuCI）只进带电话口的机型；FTTR（`openwrt-fttr` + `luci-app-fttr` + `kmod-tyfza1-cane-fpga`）只进天邑 TYFZA1 四款机型。由 `image/Makefile` 的 `DEVICE_PACKAGES` 控制，`diy-part1.sh` 负责补齐 FXS 扩展包和 FTTR 包并做分组自检。
+
 ---
 
 ## 内置能力与插件
@@ -107,7 +109,7 @@
 | `.github/required-packages.txt` | `defconfig` 后的必选包与禁装包（`!` 前缀）硬校验清单 |
 | `configs/rtl9617c.config` | RTL9617C 基准配置（公共套件 + 中文 LuCI + 附加插件组合） |
 | `configs/release.config` | 额外网络增强包（BBR / CAKE / flow offload / WireGuard / tproxy / UPnP 等），自动叠加 |
-| `diy-part1.sh` | feeds update 前拉取 `homeproxy` / `luci-app-zerotier` / `gecoosac` 到 `package/custom` |
+| `diy-part1.sh` | feeds update 前拉取 `homeproxy` / `luci-app-zerotier` / `gecoosac` 到 `package/custom`；修正 `image/Makefile` 并按机型注入 FXS / FTTR 功能包 |
 | `diy-part2.sh` | 配置加载后设置默认时区 `Asia/Shanghai` 并校验 `files/www/iptv.m3u8` |
 | `files/www/iptv.m3u8` | 自定义 IPTV 直播列表，打包至固件 `/www/iptv.m3u8` |
 | `.config` | 与 `configs/rtl9617c.config` 同步的兜底配置 |
