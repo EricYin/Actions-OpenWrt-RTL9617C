@@ -168,7 +168,7 @@ luci-app-pkg-installer
 # ---------------------------------------------------------------
 # IPTV v2 融合套件（rtl9617c feed: luci-app-rtl9617c-iptv-v2）
 # 注：WITH_RTP2HTTPD 依赖 rtp2httpd 只存在于 immortalwrt/packages，
-#     默认源码 lyq1996 的官方 feed 没有，故显式关闭，只校验主包与两个子包。
+#     lyq1996 原生源码的官方 feed 没有，故显式关闭，只校验主包与两个子包。
 # ---------------------------------------------------------------
 luci-app-rtl9617c-iptv-v2
 rtl9617c-iptv-m2u-joiner
