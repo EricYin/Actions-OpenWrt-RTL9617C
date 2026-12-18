@@ -2,7 +2,7 @@
 
 用 GitHub Actions 编译 **Realtek RTL9617C（Taurus）** 10G-PON 光猫的原生 OpenWrt 固件（Linux 6.18）。
 
-默认使用 [`crysister/rtl9617c-immortalwrt`](https://github.com/crysister/rtl9617c-immortalwrt)（ImmortalWrt 树，默认分支 `master`）作为编译源码，同时兼容切换至上游 [`lyq1996/rtl9617c-openwrt`](https://github.com/lyq1996/rtl9617c-openwrt)（原生 OpenWrt，分支 `refactor`）；两者均已内置 [`crysister/rtl9617c-packages`](https://github.com/crysister/rtl9617c-packages) 聚合源。本仓库在保留 RTL9617C 全套原生硬件卸载的基础上，内置常用插件组合与 IPTV 列表定制，并与 Airoha AN758x 仓库（[`jsntit/Actions-OpenWrt-Pon`](https://github.com/jsntit/Actions-OpenWrt-Pon)）完全解耦，独立享有 10 GB Actions 缓存与独立 Release 管理。
+默认使用 [`crysister/rtl9617c-immortalwrt`](https://github.com/crysister/rtl9617c-immortalwrt)（ImmortalWrt 树，默认分支 `master`）作为编译源码，同时兼容切换至上游 [`lyq1996/rtl9617c-openwrt`](https://github.com/lyq1996/rtl9617c-openwrt)（原生 OpenWrt，分支 `refactor`）；两者均已内置 [`crysister/rtl9617c-packages`](https://github.com/crysister/rtl9617c-packages) 聚合源。本仓库在保留 RTL9617C 全套原生硬件卸载的基础上，内置 frpc、zerotier、UPnP 等常用插件与 IPTV 列表定制，并按机型硬件能力裁剪 WiFi / FXS / FTTR 功能包，与 Airoha AN758x 仓库（[`jsntit/Actions-OpenWrt-Pon`](https://github.com/jsntit/Actions-OpenWrt-Pon)）完全解耦，独立享有 10 GB Actions 缓存与独立 Release 管理。
 
 一共三个 workflow，各管一件事：
 
@@ -13,6 +13,8 @@
 | **Update Checker** | 每 6 小时自动检查 `lyq1996/rtl9617c-openwrt@refactor` 新提交并提醒（不自动触发构建） | 自动巡检或手动检查上游更新 |
 
 工具链编一次可以一直复用，固件构建会自动跳过那一段。两者通过**工具链指纹**（`.github/scripts/toolchain-fingerprint.sh`）对上同一份缓存。
+
+> **fork 使用提示**：GitHub 默认不会运行 fork 里的 workflow；首次使用请到 **Actions** 页面点击启用（本仓库已启用）。`Update Checker` 在 fork 中若显示 Disabled，需要时可在 Actions 页面单独启用。
 
 ---
 
@@ -27,8 +29,8 @@
    - **source**：默认 `crysister/rtl9617c-immortalwrt`（也可选 `lyq1996/rtl9617c-openwrt` 或 `fork`）
    - **branch**：默认 `auto`，**按 `source` 自动切换**（`crysister` → `master`，`lyq1996`/`fork` → `refactor`），无需手动修改；需要编指定分支时才手填覆盖
    - **soc**：`rtl9617c`
-   - **profile**：下拉选机型；选 `all` = 所选源码支持的全部 9 款机型一起编
-   - **profile_custom**：一般留空；上游新增下拉里还没有的机型时才填，**填了会覆盖上面的选择**
+   - **profile**：下拉选机型；选 `all` = 所选源码支持的全部机型一起编
+   - **profile_custom**：一般留空；需要临时覆盖上面的选择时填写，当前仍需属于 workflow 的 `ALLOWED` 列表（上游新增机型要同步更新 workflow 选项与 `ALLOWED`）
    - **config_file**：`auto`（自动加载 `configs/rtl9617c.config`）
    - **reuse_toolchain**：`true`（默认）= 命中缓存跳过工具链；`false` = 强制重编工具链
 3. 跑完后在 **Releases** 里下载 `sysupgrade.itb` / `-recovery.itb`，或在本轮 Actions 页面底部下载 Artifacts
@@ -50,15 +52,15 @@
 
 | `profile` | 型号 | 硬件与专属包说明 |
 |---|---|---|
-| `youhua_pt1500_h10_2p5g` | 友华 Youhua PT1500-H10 (2.5G) | 10G PON + 2.5G 口 + **原生 ARM64 FXS 电话口**（自动并入 `kmod-rtl9617c-fxs`、`rtl9617c-fxs-tools`、`luci-app-rtl9617c-fxs` 及中文包） |
+| `youhua_pt1500_h10_2p5g` | 友华 Youhua PT1500-H10 (2.5G) | 10G PON + 2.5G 口 + **原生 ARM64 FXS 电话口**（`image/Makefile` + `diy-part1.sh` 按机型并入 `kmod-sound-core`、FXS 驱动/工具、LuCI 中文包与 H.248 网关；无 WiFi） |
 | `youhua_pt1500_h01_2p5g` | 友华 Youhua PT1500-H01 (2.5G) | 10G PON + 2.5G 口，无电话口精简版 |
-| `youhua_pt1570_h10_cu_2p5g` | 友华 Youhua PT1570-H10-CU (2.5G) | 10G PON + 2.5G 口 + **Wi-Fi 6 WFO 硬件加速**（自动并入 `wpad-mbedtls`、`kmod-rtw89-8852ce`、`kmod-rtw89-8192xbe`、`kmod-rtl9617c-wfo`） |
-| `tianyi_tyfza1_2p5g` | 天邑 Tianyi TYFZA1 (2.5G) | 10G PON + 2.5G 口 + **Wi-Fi 6 WFO 硬件加速** + **原生 ARM64 FXS 电话口与 H.248 语音网关**（通用配置启用 `kmod-rtl9617c-fxs`、`rtl9617c-fxs-tools`、`luci-app-rtl9617c-fxs`、`rtl9617c-fxs-h248` 及中文包；与复古 56k 拨号包互斥） |
+| `youhua_pt1570_h10_cu_2p5g` | 友华 Youhua PT1570-H10-CU (2.5G) | 10G PON + 2.5G 口 + **Wi-Fi 6 WFO 硬件加速** + **原生 ARM64 FXS 电话口**（WiFi 与 FXS 包由 `image/Makefile` 按机型并入） |
+| `tianyi_tyfza1_2p5g` | 天邑 Tianyi TYFZA1 (2.5G) | 10G PON + 2.5G 口 + **Wi-Fi 6 WFO 硬件加速** + **原生 ARM64 FXS 电话口与 H.248 语音网关** + **FTTR**（WiFi/FXS/FTTR 包按机型并入；FXS 扩展包与 FTTR 包由 `diy-part1.sh` 注入；与复古 56k 拨号包互斥） |
 | `tianyi_tyfca1_2p5g` | 天邑 Tianyi TYFCA1 (2.5G) | 2026-12 新增机型，RTL9607DM GPON ONT + 2.5G 口 + Wi-Fi 6；SPI-NAND 仅 IO0/IO1 接线、PON 激光使能走 switch GPIO 139 |
 | `youhua_pt1570_r10_4ge` | 友华 Youhua PT1570-R10 (4GE) | 10G PON + 4 个千兆网口 + **Wi-Fi 6 WFO 硬件加速**，无电话口 |
-| `tianyi_tyfza1_4ge` | 天邑 Tianyi TYFZA1 (4GE FPGA) | 4GE 版 TYFZA1，Wi-Fi 6 WFO + FXS/H.248 |
-| `tianyi_tyfza1_2p5g_asic` | 天邑 Tianyi TYFZA1 (2.5G ASIC) | ASIC / UMM1001M 版 TYFZA1，Wi-Fi 6 WFO + FXS/H.248 |
-| `tianyi_tyfza1_4ge_asic` | 天邑 Tianyi TYFZA1 (4GE ASIC) | 4GE ASIC / UMM1001M 版 TYFZA1，Wi-Fi 6 WFO + FXS/H.248 |
+| `tianyi_tyfza1_4ge` | 天邑 Tianyi TYFZA1 (4GE FPGA) | 4GE 版 TYFZA1，Wi-Fi 6 WFO + FXS/H.248 + FTTR |
+| `tianyi_tyfza1_2p5g_asic` | 天邑 Tianyi TYFZA1 (2.5G ASIC) | ASIC / UMM1001M 版 TYFZA1，Wi-Fi 6 WFO + FXS/H.248 + FTTR |
+| `tianyi_tyfza1_4ge_asic` | 天邑 Tianyi TYFZA1 (4GE ASIC) | 4GE ASIC / UMM1001M 版 TYFZA1，Wi-Fi 6 WFO + FXS/H.248 + FTTR |
 | `all` | 以上全部机型 | 一次编译所选源码支持的全部 RTL9617C 机型 |
 
 > 注：2026-12 上游两边机型表已对齐，以上 9 款在 `lyq1996/rtl9617c-openwrt` 与 `crysister/rtl9617c-immortalwrt` 均有定义，不再区分源码限制。`fork` 源码不做机型限制，请自行确认设备表。
@@ -110,7 +112,7 @@
 | `diy-part1.sh` | feeds update 前按需拉取 `luci-app-zerotier` 到 `package/custom`；修正 `image/Makefile` 并按机型注入 FXS / FTTR 功能包 |
 | `diy-part2.sh` | 配置加载后设置默认时区 `Asia/Shanghai` 并校验 `files/www/iptv.m3u8` |
 | `files/www/iptv.m3u8` | 自定义 IPTV 直播列表，打包至固件 `/www/iptv.m3u8` |
-| `.config` | 与 `configs/rtl9617c.config` 同步的兜底配置 |
+| `.config` | 旧版兜底配置；workflow 的 `config_file=auto` 会优先使用 `configs/rtl9617c.config` |
 
 ---
 
