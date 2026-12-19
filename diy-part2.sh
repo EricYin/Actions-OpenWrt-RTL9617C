@@ -35,26 +35,6 @@ else
   echo "::warning::未找到 $CFG，跳过默认值修改"
 fi
 
-# ---------------------------------------------------------
-# 2. 校验 IPTV 列表已随 files/ 带入
-#    workflow 在上一步已执行 `mv files openwrt/files`，OpenWrt 构建系统会把
-#    files/ 的内容原样覆盖进 rootfs。这里只做存在性与内容校验，出问题早报错。
-#    → 最终固件里的路径：/www/iptv.m3u8
-#    → 访问地址：http://192.168.1.1/iptv.m3u8
-# ---------------------------------------------------------
-IPTV="files/www/iptv.m3u8"
-
-if [ -f "$IPTV" ]; then
-  if head -n 1 "$IPTV" | grep -q '^#EXTM3U'; then
-    echo "✅ IPTV 列表已带入: /www/iptv.m3u8 ($(grep -c '^#EXTINF' "$IPTV") 个频道, $(wc -c < "$IPTV") 字节)"
-  else
-    echo "::error::$IPTV 首行不是 #EXTM3U，文件可能损坏"
-    exit 1
-  fi
-else
-  echo "::warning::files/www/iptv.m3u8 不存在，固件将不含 IPTV 列表"
-fi
-
 echo "=========================================="
 echo "diy-part2.sh 完成"
 echo "=========================================="
