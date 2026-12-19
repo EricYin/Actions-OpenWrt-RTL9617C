@@ -39,7 +39,7 @@ else
 fi
 
 # Modify default theme
-sed -i 's/luci-theme-bootstrap/luci-theme-aurora/g' feeds/luci/collections/luci/Makefile
+#sed -i 's/luci-theme-bootstrap/luci-theme-argon/g' feeds/luci/collections/luci/Makefile
 
 echo "=========================================="
 echo "diy-part2.sh 完成"
