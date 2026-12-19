@@ -18,13 +18,6 @@ luci-app-rtl9617c-pon
 luci-app-rtl9617c-qos-v2
 luci-app-rtl9617c-pe
 
-# ---------------------------------------------------------------
-# for-zhangbin 插件组合
-luci-app-frpc
-frpc
-luci-app-zerotier
-zerotier
-
 # 硬件转发 / 隧道 / BBR 基础链路
 kmod-nf-flow
 kmod-nft-offload
@@ -60,10 +53,6 @@ ucode-mod-lua
 !dnsmasq_full_ipset
 dnsmasq
 ip-full
-luci-i18n-frpc-zh-cn
-luci-i18n-zerotier-zh-cn
-luci-app-upnp
-luci-i18n-upnp-zh-cn
 kmod-nft-bridge
 kmod-tun
 kmod-sched-cake
@@ -105,8 +94,6 @@ kmod-ip6tables
 kmod-ipt-nat6
 kmod-dummy
 libopenssl-conf
-luci-app-filebrowser
-luci-i18n-filebrowser-zh-cn
 ipset
 nftables-json
 !docker
@@ -120,7 +107,6 @@ libatomic
 libstdcpp
 libpthread
 librt
-kmod-ovpn-backports
 
 # ---------------------------------------------------------------
 # 机型专属功能包（FXS 电话 / FTTR）由 diy-part1.sh 注入 image/Makefile 的
@@ -128,16 +114,6 @@ kmod-ovpn-backports
 # ---------------------------------------------------------------
 !tyfza1-fttr-olt
 !rtl9617c-fxs-v90d
-
-# ---------------------------------------------------------------
-# IPTV v2 融合套件（rtl9617c feed: luci-app-rtl9617c-iptv-v2）
-# 注：WITH_RTP2HTTPD 依赖 rtp2httpd 只存在于 immortalwrt/packages，
-#     lyq1996 原生源码的官方 feed 没有，故显式关闭，只校验主包与两个子包。
-# ---------------------------------------------------------------
-luci-app-rtl9617c-iptv-v2
-rtl9617c-iptv-m2u-joiner
-rtl9617c-iptv-msd
-!luci-app-rtl9617c-iptv-v2_WITH_RTP2HTTPD
 
 # ---------------------------------------------------------------
 # 状态页温度挂件（rtl9617c_toys feed）
