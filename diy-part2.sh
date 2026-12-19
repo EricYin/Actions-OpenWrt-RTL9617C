@@ -31,9 +31,15 @@ if [ -f "$CFG" ]; then
   sed -i "s/option timezone.*/option timezone 'CST-8'/" "$CFG"
   sed -i "s/option zonename.*/option zonename 'Asia\/Shanghai'/" "$CFG"
   echo "✅ config_generate 默认时区 -> CST-8 / Asia/Shanghai"
+
+  sed -i 's/192.168.1.1/192.168.50.5/g' "$CFG"
+
 else
   echo "::warning::未找到 $CFG，跳过默认值修改"
 fi
+
+# Modify default theme
+sed -i 's/luci-theme-bootstrap/luci-theme-aurora/g' feeds/luci/collections/luci/Makefile
 
 echo "=========================================="
 echo "diy-part2.sh 完成"
