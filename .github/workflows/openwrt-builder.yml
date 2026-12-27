@@ -9,11 +9,7 @@
 
 name: RTL9617C OpenWrt Builder
 
-on:
-  push:
-    branches:
-      - '**'
-  repository_dispatch:
+on: 
   workflow_dispatch:
     inputs:
       source:
